@@ -291,10 +291,10 @@
   .music-card {
     position: fixed; left: 16px; bottom: 14px;
     z-index: 30;
-    width: 248px;
+    width: 302px;
     max-width: calc(100vw - 24px);
-    display: flex; align-items: center; gap: 10px;
-    padding: 8px 12px 11px 9px;
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 9px 11px 9px;
     border-radius: 12px;
     background: rgba(2, 8, 4, 0.62);
     backdrop-filter: blur(12px);
@@ -345,18 +345,45 @@
     display: flex; flex-direction: column; gap: 2px;
   }
   .music-label-row {
-    display: flex; align-items: center; gap: 5px;
-    font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+    display: flex; align-items: center; gap: 4px;
+    font-size: 8.5px; font-weight: 700; letter-spacing: 0.09em;
     text-transform: uppercase;
     color: rgba(160, 245, 175, 0.82);
     line-height: 1;
+    white-space: nowrap;
+  }
+  .music-index {
+    color: rgba(160, 245, 175, 0.56);
+    flex: 0 0 auto;
   }
   .music-time {
     margin-left: auto;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     color: rgba(220, 255, 224, 0.58);
+    flex: 0 0 auto;
   }
+  .music-nav {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .music-skip {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    border: 1px solid rgba(180, 255, 190, 0.2);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(235, 255, 238, 0.85);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+  }
+  .music-skip:hover {
+    background: rgba(110, 255, 130, 0.22);
+    border-color: rgba(140, 255, 160, 0.7);
+    color: #fff;
+    transform: scale(1.06);
+  }
+  .music-skip svg { width: 11px; height: 11px; display: block; fill: currentColor; }
   .eq-bars {
     display: inline-flex; align-items: flex-end; gap: 1.5px;
     height: 9px; flex: 0 0 auto;
@@ -402,7 +429,7 @@
     transition: width 0.18s linear;
   }
 
-  @media (max-width: 1080px) {
+  @media (max-width: 1140px) {
     .music-card { bottom: 60px; left: 12px; }
   }
   @media (max-width: 680px) {
@@ -470,7 +497,7 @@
   <canvas id="fx-canvas"></canvas>
 
   <!-- DISCREET HOVER CONTROLS -->
-  <audio id="bgMusic" src="./SIENNA%20SPIRO%20-%20The%20End%20Of%20The%20World%20(From%20%E2%80%9CAvengers%20Doomsday%E2%80%9D)%20-%20SiennaSpiroVEVO.mp3" loop preload="auto"></audio>
+  <audio id="bgMusic" src="./SIENNA%20SPIRO%20-%20The%20End%20Of%20The%20World%20(From%20%E2%80%9CAvengers%20Doomsday%E2%80%9D)%20-%20SiennaSpiroVEVO.mp3" preload="auto"></audio>
   <aside class="music-card" id="musicCard" aria-label="Nhạc nền">
     <button type="button" class="music-toggle" id="musicToggle" aria-label="Phát nhạc nền" title="Phát / Tạm dừng nhạc nền">
       <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
@@ -480,10 +507,19 @@
       <div class="music-label-row">
         <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
         <span id="musicState">NHẠC NỀN</span>
+        <span class="music-index" id="musicIndex">1/2</span>
         <span class="music-time" id="musicTime">00:00</span>
       </div>
-      <div class="music-title" title="The End Of The World">The End Of The World</div>
-      <div class="music-artist" title="Sienna Spiro · Avengers: Doomsday">Sienna Spiro · Doomsday</div>
+      <div class="music-title" id="musicTitle" title="The End Of The World">The End Of The World</div>
+      <div class="music-artist" id="musicArtist" title="Sienna Spiro · Avengers: Doomsday">Sienna Spiro · Doomsday</div>
+    </div>
+    <div class="music-nav" aria-label="Chuyển bài">
+      <button type="button" class="music-skip" id="musicPrev" aria-label="Bài trước" title="Bài trước">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+      </button>
+      <button type="button" class="music-skip" id="musicNext" aria-label="Bài tiếp theo" title="Bài tiếp theo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zm-2 6L5.5 6v12z"/></svg>
+      </button>
     </div>
     <div class="music-bar" id="musicBar" role="slider" aria-label="Tua nhạc nền" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <div class="music-progress" id="musicProgress"></div>
@@ -504,8 +540,25 @@
   // Exact exam timestamp: 15:30:00 on 24/12/2026 (GMT+7)
   const REAL_TARGET = new Date('2026-12-24T15:30:00+07:00').getTime();
 
+  const PLAYLIST = [
+    {
+      title: 'The End Of The World',
+      artist: 'Sienna Spiro · Doomsday',
+      fullArtist: 'Sienna Spiro · Avengers: Doomsday',
+      src: './SIENNA%20SPIRO%20-%20The%20End%20Of%20The%20World%20(From%20%E2%80%9CAvengers%20Doomsday%E2%80%9D)%20-%20SiennaSpiroVEVO.mp3'
+    },
+    {
+      title: "It's Been a Long, Long Time",
+      artist: 'Harry James',
+      fullArtist: 'Harry James',
+      src: './It%27s%20Been%20a%20Long%2C%20Long%20Time%20Harry%20James.mp3'
+    }
+  ];
   const bgMusic = document.getElementById('bgMusic');
   if (bgMusic) bgMusic.volume = 0.8;
+  let trackIdx = 0;
+  let playToken = 0;
+  const failedTracks = new Set();
   let musicWantPlay = Boolean(bgMusic);
   let musicStarting = false;
   let musicError = false;
@@ -737,7 +790,12 @@
   // Controls — first click anywhere starts background music only; TICK-TACK defaults OFF until user toggles it
   const musicCard     = document.getElementById('musicCard');
   const musicToggle   = document.getElementById('musicToggle');
+  const musicPrev     = document.getElementById('musicPrev');
+  const musicNext     = document.getElementById('musicNext');
   const musicState    = document.getElementById('musicState');
+  const musicIndex    = document.getElementById('musicIndex');
+  const musicTitle    = document.getElementById('musicTitle');
+  const musicArtist   = document.getElementById('musicArtist');
   const musicTime     = document.getElementById('musicTime');
   const musicBar      = document.getElementById('musicBar');
   const musicProgress = document.getElementById('musicProgress');
@@ -752,8 +810,16 @@
   function syncMusicUI() {
     if (!bgMusic || !musicCard) return;
     const playing = isMusicPlaying();
+    const track = PLAYLIST[trackIdx];
     musicCard.classList.toggle('playing', playing);
     musicToggle.setAttribute('aria-label', playing ? 'Tạm dừng nhạc nền' : 'Phát nhạc nền');
+    if (track) {
+      musicTitle.textContent = track.title;
+      musicTitle.title = track.title;
+      musicArtist.textContent = track.artist;
+      musicArtist.title = track.fullArtist;
+      musicIndex.textContent = `${trackIdx + 1}/${PLAYLIST.length}`;
+    }
     if (musicError) {
       musicState.textContent = 'THIẾU FILE MP3';
     } else if (playing) {
@@ -775,15 +841,19 @@
 
   function tryStartMusic(isManual = false) {
     if (!bgMusic || finaleStarted || musicError || !bgMusic.paused || musicStarting) return;
+    const token = ++playToken;
     musicStarting = true;
     const p = bgMusic.play();
     if (p && typeof p.then === 'function') {
       p.then(() => {
+        if (token !== playToken) return;
         musicStarting = false;
         syncMusicUI();
         maybeRemoveUnlockListeners();
       }).catch((err) => {
+        if (token !== playToken) return;
         musicStarting = false;
+        if (err && err.name === 'AbortError') return;
         if (isManual && (!err || err.name !== 'NotAllowedError')) {
           musicState.textContent = 'LỖI TẢI NHẠC';
           return;
@@ -795,6 +865,35 @@
       syncMusicUI();
       maybeRemoveUnlockListeners();
     }
+  }
+
+  function loadTrack(idx, autoPlay = false, retryFailed = false) {
+    if (!bgMusic || !PLAYLIST.length) return;
+    trackIdx = (idx + PLAYLIST.length) % PLAYLIST.length;
+    if (retryFailed) failedTracks.delete(trackIdx);
+    const track = PLAYLIST[trackIdx];
+    playToken++;
+    musicStarting = false;
+    musicError = failedTracks.has(trackIdx);
+    if (bgMusic.getAttribute('src') !== track.src) {
+      bgMusic.src = track.src;
+      bgMusic.load();
+    } else if (autoPlay) {
+      bgMusic.currentTime = 0;
+    }
+    syncMusicUI();
+    if (autoPlay && !musicError) {
+      musicWantPlay = true;
+      tryStartMusic(true);
+    }
+  }
+
+  function findNextHealthyIndex(step = 1) {
+    for (let i = 1; i <= PLAYLIST.length; i++) {
+      const cand = (trackIdx + i * step + PLAYLIST.length) % PLAYLIST.length;
+      if (!failedTracks.has(cand)) return cand;
+    }
+    return -1;
   }
 
   function unlockAudioOnce(e) {
@@ -830,6 +929,7 @@
     musicToggle.addEventListener('click', (e) => {
       e.stopPropagation();
       if (bgMusic.paused) {
+        failedTracks.delete(trackIdx);
         musicWantPlay = true;
         musicError = false;
         tryStartMusic(true);
@@ -840,6 +940,18 @@
         maybeRemoveUnlockListeners();
       }
     });
+    if (musicPrev) {
+      musicPrev.addEventListener('click', (e) => {
+        e.stopPropagation();
+        loadTrack(trackIdx - 1, true, true);
+      });
+    }
+    if (musicNext) {
+      musicNext.addEventListener('click', (e) => {
+        e.stopPropagation();
+        loadTrack(trackIdx + 1, true, true);
+      });
+    }
     musicBar.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!Number.isFinite(bgMusic.duration) || bgMusic.duration <= 0) return;
@@ -852,10 +964,21 @@
     bgMusic.addEventListener('pause', syncMusicUI);
     bgMusic.addEventListener('timeupdate', syncMusicUI);
     bgMusic.addEventListener('loadedmetadata', syncMusicUI);
+    bgMusic.addEventListener('ended', () => {
+      if (finaleStarted || !musicWantPlay) return;
+      const next = findNextHealthyIndex(1);
+      if (next >= 0) loadTrack(next, true, false);
+    });
     bgMusic.addEventListener('error', () => {
+      failedTracks.add(trackIdx);
+      musicStarting = false;
+      const next = findNextHealthyIndex(1);
+      if (musicWantPlay && next >= 0 && next !== trackIdx) {
+        loadTrack(next, true, false);
+        return;
+      }
       musicError = true;
       musicWantPlay = false;
-      musicStarting = false;
       syncMusicUI();
       maybeRemoveUnlockListeners();
     });
