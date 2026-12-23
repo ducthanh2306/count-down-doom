@@ -438,17 +438,38 @@
     return bytes.buffer;
   }
 
-  async function startSeamlessTick() {
+  function updateSoundBtn() {
+    if (!soundOn) {
+      soundBtn.textContent = '🔇 Âm thanh: Tắt';
+      soundBtn.classList.remove('active');
+    } else if (!audioCtx || audioCtx.state !== 'running' || !tickSource) {
+      soundBtn.textContent = '🔊 Bấm để phát tiếng';
+      soundBtn.classList.add('active');
+    } else {
+      soundBtn.textContent = '🔊 Âm thanh: Bật';
+      soundBtn.classList.add('active');
+    }
+  }
+
+  function removeUnlockListeners() {
+    window.removeEventListener('pointerdown', unlockAudioOnce, true);
+    window.removeEventListener('click', unlockAudioOnce, true);
+    window.removeEventListener('keydown', unlockAudioOnce, true);
+  }
+
+  async function ensureAudioReady() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
     if (!tickBuffer) {
       tickBuffer = await audioCtx.decodeAudioData(b64ToArrayBuffer(TICK_TACK_B64));
     }
+  }
+
+  function launchTickNode() {
+    if (!soundOn || finaleStarted || !audioCtx || !tickBuffer) return;
     stopSeamlessTick();
-    if (!soundOn || finaleStarted) return;
     tickGain = audioCtx.createGain();
     tickGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-    tickGain.gain.linearRampToValueAtTime(0.92, audioCtx.currentTime + 0.06);
+    tickGain.gain.linearRampToValueAtTime(0.92, audioCtx.currentTime + 0.05);
     tickSource = audioCtx.createBufferSource();
     tickSource.buffer = tickBuffer;
     tickSource.loop = true;
@@ -456,9 +477,37 @@
     tickSource.loopEnd = tickBuffer.duration; // EXACT 2.0000s (TICK at 0.0s, TACK at 1.0s)
     tickSource.connect(tickGain);
     tickGain.connect(audioCtx.destination);
-    // Align start phase to the exact wall-clock second boundary
     const phase = ((Date.now() % 2000) / 1000) % tickBuffer.duration;
     tickSource.start(0, phase);
+  }
+
+  async function startSeamlessTick() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Call resume() right away WITHOUT blocking buffer decoding (Chrome hangs resume() until gesture!)
+    const resumeP = audioCtx.state === 'suspended' ? audioCtx.resume().catch(() => {}) : Promise.resolve();
+    await ensureAudioReady();
+    if (!soundOn || finaleStarted) return;
+    if (audioCtx.state === 'running') {
+      launchTickNode();
+      removeUnlockListeners();
+      updateSoundBtn();
+      return;
+    }
+    // Wait only if resume actually finishes (e.g. inside a user gesture)
+    audioCtx.onstatechange = () => {
+      if (audioCtx.state === 'running' && soundOn && !finaleStarted) {
+        if (!tickSource) launchTickNode();
+        removeUnlockListeners();
+        updateSoundBtn();
+      }
+    };
+    updateSoundBtn();
+    await resumeP;
+    if (audioCtx.state === 'running' && soundOn && !finaleStarted && !tickSource) {
+      launchTickNode();
+      removeUnlockListeners();
+      updateSoundBtn();
+    }
   }
 
   function stopSeamlessTick() {
@@ -525,40 +574,33 @@
   }
 
   // Controls
-  function unlockAudioOnce() {
+  function unlockAudioOnce(e) {
+    if (e && e.target && e.target.closest && e.target.closest('#soundBtn')) return;
     if (!soundOn || finaleStarted) return;
-    startSeamlessTick().then(() => {
-      if (audioCtx && audioCtx.state === 'running') {
-        window.removeEventListener('pointerdown', unlockAudioOnce, true);
-        window.removeEventListener('keydown', unlockAudioOnce, true);
-      }
-    }).catch(() => {});
+    startSeamlessTick().catch(() => {});
   }
   soundBtn.onclick = async (e) => {
     e.stopPropagation();
-    window.removeEventListener('pointerdown', unlockAudioOnce, true);
-    window.removeEventListener('keydown', unlockAudioOnce, true);
+    // If sound is enabled but browser autoplay blocked it, first click unlocks it instead of muting!
+    if (soundOn && (!audioCtx || audioCtx.state !== 'running' || !tickSource)) {
+      await startSeamlessTick().catch(() => {});
+      return;
+    }
     soundOn = !soundOn;
     if (soundOn) {
-      soundBtn.textContent = '🔊 Âm thanh: Bật';
-      soundBtn.classList.add('active');
-      try { await startSeamlessTick(); } catch {}
+      await startSeamlessTick().catch(() => {});
     } else {
+      removeUnlockListeners();
       stopSeamlessTick();
-      soundBtn.textContent = '🔇 Âm thanh';
-      soundBtn.classList.remove('active');
+      updateSoundBtn();
     }
   };
-  // Try autoplay immediately; if browser blocks autoplay until first gesture, unlock on first click/key anywhere
-  startSeamlessTick().then(() => {
-    if (!audioCtx || audioCtx.state !== 'running') {
-      window.addEventListener('pointerdown', unlockAudioOnce, true);
-      window.addEventListener('keydown', unlockAudioOnce, true);
-    }
-  }).catch(() => {
-    window.addEventListener('pointerdown', unlockAudioOnce, true);
-    window.addEventListener('keydown', unlockAudioOnce, true);
-  });
+  // Always attach unlock listeners SYNCHRONOUSLY before awaiting resume()
+  window.addEventListener('pointerdown', unlockAudioOnce, true);
+  window.addEventListener('click', unlockAudioOnce, true);
+  window.addEventListener('keydown', unlockAudioOnce, true);
+  startSeamlessTick().catch(() => {});
+  updateSoundBtn();
   fsBtn.onclick = () => {
     if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
     else document.exitFullscreen?.();
