@@ -735,8 +735,8 @@
     <div class="diag-rays layer2"></div>
     <div class="vignette"></div>
 
-    <main class="clock-overlay" aria-label="Đồng hồ đếm ngược đến giờ thi Lập trình hướng đối tượng">
-      <h1 class="coming-title">OOP IS COMING</h1>
+    <main class="clock-overlay" id="clockOverlay" aria-label="Đồng hồ đếm ngược đến giờ thi Lập trình hướng đối tượng">
+      <h1 class="coming-title" id="comingTitle">OOP IS COMING</h1>
       <div class="timer-grid">
         <div class="unit">
           <div class="digits" id="d-months"><span class="digit">0</span><span class="digit">0</span></div>
@@ -763,19 +763,19 @@
           <div class="unit-label">SECONDS</div>
         </div>
       </div>
-      <div class="exam-meta">LẬP TRÌNH HƯỚNG ĐỐI TƯỢNG · 13:30 · 29/12/2026 · 511-A3</div>
+      <div class="exam-meta" id="examMeta">LẬP TRÌNH HƯỚNG ĐỐI TƯỢNG · 13:30 · 29/12/2026 · 511-A3</div>
     </main>
   </section>
 
   <!-- SCENE 2: FINALE (triggers at 13:30 · 29/12/2026) -->
   <section class="scene throne-scene hidden" id="sceneThrone" aria-label="Đã đến giờ thi Lập trình hướng đối tượng">
-    <div class="throne-bg"></div>
+    <div class="throne-bg" id="throneBg"></div>
     <div class="throne-rays"></div>
     <div class="vignette"></div>
     <div class="here-wrap">
-      <div class="here-title">OOP IS HERE</div>
-      <div class="here-reflect" aria-hidden="true">OOP IS HERE</div>
-      <div class="here-sub">13:30 · 29/12/2026 · 511-A3 — CHÚC BẠN THI THẬT TỐT</div>
+      <div class="here-title" id="hereTitle">OOP IS HERE</div>
+      <div class="here-reflect" id="hereReflect" aria-hidden="true">OOP IS HERE</div>
+      <div class="here-sub" id="hereSub">13:30 · 29/12/2026 · 511-A3 — CHÚC BẠN THI THẬT TỐT</div>
     </div>
   </section>
 
@@ -811,7 +811,7 @@
     </div>
   </aside>
   <nav class="dock" aria-label="Điều khiển đồng hồ">
-    <span class="dock-pill">13:30 · 29/12/2026 · 511-A3</span>
+    <span class="dock-pill" id="dockPill">13:30 · 29/12/2026 · 511-A3</span>
     <span class="dock-sep"></span>
     <button class="dock-btn" id="soundBtn">🔇 Âm thanh: Tắt</button>
     <button class="dock-btn" id="fsBtn">⛶ Toàn màn hình</button>
@@ -819,8 +819,9 @@
 
   <script>
     (() => {
-      // Exact exam timestamp: 13:30:00 on 29/12/2026 (GMT+7) — Room 511-A3 (OOP)
-      const REAL_TARGET = new Date('2026-12-29T13:30:00+07:00').getTime();
+      // Default fallback config (used on file:// or if config.json cannot be fetched)
+      const DEFAULT_TARGET_STR = '2026-12-29T13:30:00+07:00';
+      let REAL_TARGET = new Date(DEFAULT_TARGET_STR).getTime();
 
       const PLAYLIST = [
         {
@@ -830,6 +831,11 @@
           src: './Alan%20Silvestri%20-%20Portals%20(From%20Avengers%20Endgame_Audio%20Only)%20-%20MarvelMusicVEVO.mp3'
         }
       ];
+      let pollMs = 30000;
+      let pollTimer = null;
+      let lastBgUrl = './endgame-bg.jpg';
+      let lastFinaleBgUrl = './endgame-bg.jpg';
+      let musicEnabled = true;
       const bgMusic = document.getElementById('bgMusic');
       if (bgMusic) bgMusic.volume = 0.8;
       let trackIdx = 0;
@@ -1172,6 +1178,156 @@
         return -1;
       }
 
+      function resolveAssetUrl(raw) {
+        if (typeof raw !== 'string') return '';
+        const s = raw.trim();
+        if (!s) return '';
+        if (/^(https?:|data:|blob:)/i.test(s) || /%[0-9A-Fa-f]{2}/.test(s)) return s;
+        const clean = s.replace(/^\.\//, '');
+        return './' + clean.split('/').map(encodeURIComponent).join('/');
+      }
+
+      function applyRemoteConfig(cfg) {
+        if (!cfg || typeof cfg !== 'object') return;
+        const elComingTitle = document.getElementById('comingTitle');
+        const elExamMeta = document.getElementById('examMeta');
+        const elDockPill = document.getElementById('dockPill');
+        const elHereTitle = document.getElementById('hereTitle');
+        const elHereReflect = document.getElementById('hereReflect');
+        const elHereSub = document.getElementById('hereSub');
+        const elThroneBg = document.getElementById('throneBg');
+
+        if (typeof cfg.pageTitle === 'string' && cfg.pageTitle.trim()) document.title = cfg.pageTitle.trim();
+        if (typeof cfg.comingTitle === 'string' && elComingTitle) elComingTitle.textContent = cfg.comingTitle;
+        if (typeof cfg.examMeta === 'string' && elExamMeta) elExamMeta.textContent = cfg.examMeta;
+        if (typeof cfg.dockPill === 'string' && elDockPill) elDockPill.textContent = cfg.dockPill;
+        if (typeof cfg.hereTitle === 'string') {
+          if (elHereTitle) elHereTitle.textContent = cfg.hereTitle;
+          if (elHereReflect) elHereReflect.textContent = cfg.hereTitle;
+        }
+        if (typeof cfg.hereSub === 'string' && elHereSub) elHereSub.textContent = cfg.hereSub;
+
+        if (typeof cfg.target === 'string') {
+          const parsed = Date.parse(cfg.target);
+          if (Number.isFinite(parsed) && parsed !== REAL_TARGET) {
+            REAL_TARGET = parsed;
+            lastSec = -1;
+            if (finaleStarted && parsed > Date.now()) {
+              finaleStarted = false;
+              sceneThrone.classList.add('hidden');
+              sceneClock.classList.remove('hidden');
+              blackout.classList.remove('on');
+              if (musicEnabled) {
+                musicWantPlay = true;
+                window.addEventListener('pointerdown', unlockAudioOnce, true);
+                window.addEventListener('click', unlockAudioOnce, true);
+                window.addEventListener('keydown', unlockAudioOnce, true);
+                tryStartMusic(false);
+              }
+            }
+          }
+        }
+
+        if (typeof cfg.bgImage === 'string') {
+          const bgUrl = resolveAssetUrl(cfg.bgImage);
+          if (bgUrl && bgUrl !== lastBgUrl) {
+            lastBgUrl = bgUrl;
+            const escUrl = bgUrl.replace(/["\\]/g, '\\$&');
+            clockBg.style.backgroundImage = `url("${escUrl}")`;
+          }
+        }
+        if (typeof cfg.finaleBgImage === 'string' && elThroneBg) {
+          const fUrl = resolveAssetUrl(cfg.finaleBgImage);
+          if (fUrl && fUrl !== lastFinaleBgUrl) {
+            lastFinaleBgUrl = fUrl;
+            const escUrl = fUrl.replace(/["\\]/g, '\\$&');
+            elThroneBg.style.backgroundImage = `url("${escUrl}")`;
+          }
+        }
+
+        if (cfg.music && typeof cfg.music === 'object') {
+          const m = cfg.music;
+          const prevEnabled = musicEnabled;
+          if (typeof m.enabled === 'boolean') musicEnabled = m.enabled;
+          if (musicCard) musicCard.style.display = musicEnabled ? '' : 'none';
+
+          if (bgMusic) {
+            if (typeof m.volume === 'number' && Number.isFinite(m.volume)) {
+              bgMusic.volume = Math.min(1, Math.max(0, m.volume));
+            }
+            if (typeof m.loop === 'boolean') bgMusic.loop = m.loop;
+          }
+
+          if (!musicEnabled) {
+            musicWantPlay = false;
+            playToken++;
+            musicStarting = false;
+            if (bgMusic) { try { bgMusic.pause(); } catch { } }
+            removeUnlockListeners();
+            syncMusicUI();
+          } else {
+            const track = PLAYLIST[0];
+            if (typeof m.title === 'string') track.title = m.title;
+            if (typeof m.artist === 'string') track.artist = m.artist;
+            if (typeof m.fullArtist === 'string') track.fullArtist = m.fullArtist;
+            else if (typeof m.artist === 'string') track.fullArtist = m.artist;
+
+            const nextSrc = typeof m.src === 'string' ? resolveAssetUrl(m.src) : '';
+            const srcChanged = Boolean(nextSrc && nextSrc !== track.src);
+            if (srcChanged) {
+              track.src = nextSrc;
+              failedTracks.clear();
+              musicError = false;
+              playToken++;
+              musicStarting = false;
+              const wasPlaying = isMusicPlaying();
+              if (bgMusic) {
+                bgMusic.src = nextSrc;
+                bgMusic.load();
+              }
+              if (!finaleStarted && (wasPlaying || musicWantPlay)) {
+                musicWantPlay = true;
+                window.addEventListener('pointerdown', unlockAudioOnce, true);
+                window.addEventListener('click', unlockAudioOnce, true);
+                window.addEventListener('keydown', unlockAudioOnce, true);
+                tryStartMusic(false);
+              }
+            } else if (!prevEnabled && musicEnabled && !finaleStarted) {
+              musicWantPlay = true;
+              window.addEventListener('pointerdown', unlockAudioOnce, true);
+              window.addEventListener('click', unlockAudioOnce, true);
+              window.addEventListener('keydown', unlockAudioOnce, true);
+              tryStartMusic(false);
+            }
+            syncMusicUI();
+          }
+        }
+
+        if (typeof cfg.pollSeconds === 'number' && Number.isFinite(cfg.pollSeconds)) {
+          const nextMs = Math.max(10, Math.min(300, cfg.pollSeconds)) * 1000;
+          if (nextMs !== pollMs) {
+            pollMs = nextMs;
+            scheduleConfigPoll();
+          }
+        }
+      }
+
+      async function fetchRemoteConfig() {
+        if (location.protocol === 'file:') return;
+        try {
+          const res = await fetch(`./config.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const cfg = await res.json();
+          applyRemoteConfig(cfg);
+        } catch { }
+      }
+
+      function scheduleConfigPoll() {
+        if (location.protocol === 'file:') return;
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(fetchRemoteConfig, pollMs);
+      }
+
       function unlockAudioOnce(e) {
         if (e && e.target && e.target.closest && (e.target.closest('#soundBtn') || e.target.closest('#musicCard'))) return;
         if (finaleStarted) return;
@@ -1200,6 +1356,11 @@
       window.addEventListener('keydown', unlockAudioOnce, true);
       tryStartMusic(false);
       updateSoundBtn();
+      fetchRemoteConfig();
+      scheduleConfigPoll();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) fetchRemoteConfig();
+      });
 
       if (bgMusic && musicToggle && musicBar) {
         musicToggle.addEventListener('click', (e) => {
@@ -1243,7 +1404,11 @@
         bgMusic.addEventListener('ended', () => {
           if (finaleStarted || !musicWantPlay) return;
           const next = findNextHealthyIndex(1);
-          if (next >= 0) loadTrack(next, true, false);
+          if (next >= 0 && (next !== trackIdx || bgMusic.loop)) loadTrack(next, true, false);
+          else {
+            musicWantPlay = false;
+            syncMusicUI();
+          }
         });
         bgMusic.addEventListener('error', () => {
           failedTracks.add(trackIdx);
